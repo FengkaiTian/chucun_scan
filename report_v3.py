@@ -472,7 +472,7 @@ def _combo_push(ctx):
     if not cp:
         return ''
     from combo_push import RULE_TXT
-    head = '<div class="ph"><h2>组合信号</h2><span class="r">全市场扫 8 个暴跌后组合，和主推分开</span></div>'
+    head = '<div class="ph"><h2>组合信号</h2><span class="r">全市场扫 3 个稳的组合，和主推分开</span></div>'
     new = _merge(cp['new'], ('ticker', 'rule'))
     if new:
         rows = ''.join(f'<tr><td><b>{escape(r["ticker"])}</b></td><td>{escape(r["combo"])}</td>'
@@ -508,7 +508,7 @@ def _combo_push(ctx):
              f'<th>股票</th><th>组合</th><th class="n">买入</th><th class="n">卖出</th><th class="n">收益</th></tr></thead>'
              f'<tbody>{drows}</tbody></table></div></details>')
     return (f'<section class="panel">{head}<div class="pb">{part1}{part2}{part3}'
-            '<p class="note">每只买多少自己定。2000–2025 回测每笔约六成赚钱，"回本就卖"的组合 8 约九成。</p></div></section>')
+            '<p class="note">每只买多少自己定。2000–2025 回测每笔赚钱比例：组合 5 约 76%，组合 6 约 74%，组合 8 约 91%。</p></div></section>')
 
 
 def render_report(ctx):

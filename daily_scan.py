@@ -797,7 +797,7 @@ def main():
     print("观察名单、市场走势...")
     watch = watch_list(data, tickers, name_map, entry_day)
     mkt = market_series(data, spy, vix_hist, n=int((data.index >= pd.Timestamp(RECORD_START)).sum()))
-    print("组合信号（全市场扫 8 个组合）...")
+    print("组合信号（全市场扫 3 个组合）...")
     try:   # 出错就跳过，不影响主推
         from combo_push import combo_signals
         combo_out = combo_signals(data, spy, vix_hist, BDAY, since=RECORD_START)
