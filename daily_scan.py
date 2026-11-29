@@ -797,6 +797,13 @@ def main():
     print("观察名单、市场走势...")
     watch = watch_list(data, tickers, name_map, entry_day)
     mkt = market_series(data, spy, vix_hist, n=int((data.index >= pd.Timestamp(RECORD_START)).sum()))
+    print("组合信号（全市场扫 8 个组合）...")
+    try:   # 出错就跳过，不影响主推
+        from combo_push import combo_signals
+        combo_out = combo_signals(data, spy, vix_hist, BDAY, since=RECORD_START)
+    except Exception as e:
+        print(f"⚠️ 组合信号出错，跳过：{e}")
+        combo_out = None
 
     date_str = datetime.now().strftime('%Y-%m-%d %H:%M')
 
@@ -825,6 +832,7 @@ def main():
         'results': results,
         'funnel': {'universe': n_universe, 'base': n_base, 'deduped': n_deduped},
         'recent': recent,
+        'combo_push': combo_out,
     }
     if '--dump-ctx' in sys.argv:   # 调网页用：把数据存下来，改页面时不用重新下载
         import pickle

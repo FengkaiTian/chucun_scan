@@ -451,6 +451,66 @@ def _rules(ctx):
 </div></section>'''
 
 
+def _merge(rows, keys):
+    """同一只股票同一天命中几个组合、卖法一样的，合成一行"""
+    g = {}
+    for r in rows:
+        k = tuple(r[x] for x in keys)
+        if k in g:
+            g[k]['combo'] += '、' + r['combo'][2:]
+        else:
+            g[k] = dict(r)
+    return list(g.values())
+
+
+def _win(v):
+    return '—' if v is None else f'{v:.0f}%'
+
+
+def _combo_push(ctx):
+    cp = ctx.get('combo_push')
+    if not cp:
+        return ''
+    from combo_push import RULE_TXT
+    head = '<div class="ph"><h2>组合信号</h2><span class="r">全市场扫 8 个暴跌后组合，和主推分开</span></div>'
+    new = _merge(cp['new'], ('ticker', 'rule'))
+    if new:
+        rows = ''.join(f'<tr><td><b>{escape(r["ticker"])}</b></td><td>{escape(r["combo"])}</td>'
+                       f'<td>{escape(RULE_TXT[r["rule"]])}</td><td class="n">${r["close"]:.2f}</td></tr>' for r in new)
+        part1 = (f'<div class="verdict buy">新信号 {len({r["ticker"] for r in new})} 只</div>'
+                 f'<dl class="when"><dt>买入</dt><dd><b>{_day(ctx["entry_day"])}</b> 开盘</dd></dl>'
+                 f'<div class="tw"><table><thead><tr><th>股票</th><th>组合</th><th>卖法</th><th class="n">收盘价</th></tr></thead>'
+                 f'<tbody>{rows}</tbody></table></div>')
+    else:
+        part1 = '<div class="verdict">今天没有新信号</div>'
+    hold = _merge(cp['hold'], ('ticker', 'signal_day', 'rule'))
+    if hold:
+        rows = ''.join(f'<tr><td><b>{escape(r["ticker"])}</b></td><td>{escape(r["combo"])}</td>'
+                       f'<td class="n hs">{r["entry_day"]:%m-%d}</td><td class="n hs">${r["buy"]:.2f}</td>'
+                       f'<td class="n">{_pct(r["pnl"], 1)}</td><td>{escape(r["todo"])}</td></tr>' for r in hold)
+        part2 = (f'<h3 style="font-size:14px;margin:14px 0 6px">持有中：明天怎么卖</h3>'
+                 f'<div class="tw"><table><thead><tr><th>股票</th><th>组合</th><th class="n hs">买入</th><th class="n hs">买价</th>'
+                 f'<th class="n">现在</th><th>明天</th></tr></thead><tbody>{rows}</tbody></table></div>')
+    else:
+        part2 = ''
+    st = ''.join(f'<tr><td><b>{escape(s["combo"])}</b><span class="cts">{escape(s["conds"])}</span></td>'
+                 f'<td>{escape(RULE_TXT[s["rule"]])}</td><td class="n">{s["n"]}</td>'
+                 f'<td class="n">{_win(s["win"])}</td>'
+                 f'<td class="n">{_pct(s["avg"])}</td></tr>' for s in cp['stats'])
+    done = _merge(cp['done'], ('ticker', 'signal_day', 'rule'))
+    drows = ''.join(f'<tr><td><b>{escape(r["ticker"])}</b></td><td>{escape(r["combo"])}</td>'
+                    f'<td class="n">{r["entry_day"]:%m-%d}</td><td class="n">{r["exit_day"]:%m-%d}</td>'
+                    f'<td class="n">{_pct(r["net"])}</td></tr>' for r in done)
+    part3 = (f'<details><summary>2026 年每个组合的成绩（已卖出的，减 0.10% 成本）</summary><div class="tw"><table><thead><tr>'
+             f'<th>组合</th><th>卖法</th><th class="n">笔数</th><th class="n">赚钱比例</th><th class="n">平均每笔</th></tr></thead>'
+             f'<tbody>{st}</tbody></table></div></details>'
+             f'<details><summary>2026 年全部组合交易（{len(done)} 笔）</summary><div class="tw long"><table><thead><tr>'
+             f'<th>股票</th><th>组合</th><th class="n">买入</th><th class="n">卖出</th><th class="n">收益</th></tr></thead>'
+             f'<tbody>{drows}</tbody></table></div></details>')
+    return (f'<section class="panel">{head}<div class="pb">{part1}{part2}{part3}'
+            '<p class="note">每只买多少自己定。2000–2025 回测每笔约六成赚钱，"回本就卖"的组合 8 约九成。</p></div></section>')
+
+
 def render_report(ctx):
     return f'''<!DOCTYPE html>
 <html lang="zh-CN">
@@ -465,6 +525,7 @@ def render_report(ctx):
 <header class="top"><h1>标普500 抄底信号</h1><p>数据截至 {_day(ctx["signal_day"])}收盘，{ctx["date_str"]} 更新</p></header>
 {_stats(ctx)}
 <div class="grid2">{_today(ctx)}{_watch(ctx)}</div>
+{_combo_push(ctx)}
 {_market_chart(ctx)}
 {_last20(ctx)}
 <div class="grid2">{_grades(ctx)}{_rules(ctx)}</div>
