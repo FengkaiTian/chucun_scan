@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from report import render_report            # 旧版页面（保留）
 from report_v2 import render_report as render_report_v2, cond_tags
 from report_v3 import render_report as render_report_v3
+from report_v5 import render_report as render_report_v5
 from pandas.tseries.holiday import USFederalHolidayCalendar
 BDAY = pd.offsets.CustomBusinessDay(calendar=USFederalHolidayCalendar())   # 美股交易日（近似，未含耶稣受难日）
 
@@ -394,6 +395,7 @@ def replay_main(data, tickers, vix_hist, name_map, since=RECORD_START, spy=None,
             else:
                 rec.update(status='持有中', ret=(float(c.iloc[-1]) / ep - 1) * 100, held=len(c) - 1 - e)
             rec['path'] = [round((float(v) / ep - 1) * 100, 2) for v in c.iloc[e:min(x, len(c) - 1) + 1]]   # 网页小走势图
+            rec['buy'] = ep; rec['now'] = float(c.iloc[min(x, len(c) - 1)]); rec['spy_ret'] = None
             recs.append(rec)
     if not recs:
         return []
@@ -809,7 +811,8 @@ def main():
 
     render = (render_report if '--old-page' in sys.argv            # --old-page：最早的旧版页面
               else render_report_v2 if '--v2-page' in sys.argv     # --v2-page：11-20 的简版页面
-              else render_report_v3)
+              else render_report_v3 if '--v3-page' in sys.argv
+              else render_report_v5)
     ctx = {
         'date_str': date_str,
         'signal_day': signal_day.strftime('%Y-%m-%d'),
@@ -833,6 +836,8 @@ def main():
         'funnel': {'universe': n_universe, 'base': n_base, 'deduped': n_deduped},
         'recent': recent,
         'combo_push': combo_out,
+        'names': name_map,
+        'spy_ser': {d.strftime('%Y-%m-%d'): float(v) for d, v in spy[spy.index >= '2025-12-01'].items()},
     }
     if '--dump-ctx' in sys.argv:   # 调网页用：把数据存下来，改页面时不用重新下载
         import pickle
