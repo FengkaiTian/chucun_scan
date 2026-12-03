@@ -72,3 +72,8 @@ python loop_scan.py
 旧的 SSS/S/A/B 组合评级和 ★ 星级已停用（代码保留），复查结论见 `analysis/private/`。
 
 > 仅供研究参考，不构成投资建议。历史回测不代表未来表现。
+
+
+## A 股研究流程图
+
+[A 股研究总流程图](a_share/README.md)
