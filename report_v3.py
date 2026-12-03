@@ -1,7 +1,7 @@
 """第三版报告页面（2026-11-20）：信息面板式。旧版仍可用：daily_scan.py --v2-page / --old-page。
 
-结构：市场概况（5 个小卡片带走势线）→ 今天买不买 + 观察名单 → 大盘与主推信号图（可悬停）
-→ 最近 20 笔（带每笔走势线）→ 分档成绩 + 规则。
+结构（2026-12-02 起）：明天要做什么（要买的 + 手里每只怎么卖，主推和组合 5/6/8 合在一起）→ 2026 年成绩
+→ 其余（观察名单、大盘图、全部主推、组合明细、规则、分级、市场概况）都折叠起来。
 """
 import json
 from html import escape
@@ -113,6 +113,19 @@ td.wr{white-space:normal}
 .ct.cSSS{color:var(--gA);border-color:var(--gA);font-weight:650} .ct.cA{color:var(--gB);border-color:var(--gB)} .ct.cB{color:var(--ink3);border-color:var(--line2)}
 details summary{cursor:pointer;color:var(--ink2);font-size:13px;margin-top:6px}
 footer{color:var(--ink3);font-size:12px;margin-top:16px}
+.wrap.narrow{max-width:860px}
+.top{display:block} .top h1{margin:0 0 4px} .top p{line-height:1.6}
+h3.sub{font-size:14px;font-weight:650;margin:16px 0 4px}
+tr.hlrow td{background:var(--hl)}
+.foldh{font-size:12.5px;color:var(--ink3);margin:18px 0 6px}
+details.fold{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+details.fold>summary{list-style:none;cursor:pointer;padding:12px 16px;font-size:14.5px;font-weight:600;color:var(--ink);margin:0}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'▸ ';color:var(--ink3)} details.fold[open]>summary::before{content:'▾ '}
+details.fold>summary .m{font-weight:400;font-size:12.5px}
+details.fold .panel{border:0;margin:0;border-top:1px solid var(--line);border-radius:0}
+details.fold .grid2{margin:0}
+
 
 @media (max-width:900px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -467,7 +480,7 @@ def _win(v):
     return '—' if v is None else f'{v:.0f}%'
 
 
-def _combo_push(ctx):
+def _combo_push(ctx, detail_only=False):
     cp = ctx.get('combo_push')
     if not cp:
         return ''
@@ -507,11 +520,102 @@ def _combo_push(ctx):
              f'<details><summary>2026 年全部组合交易（{len(done)} 笔）</summary><div class="tw long"><table><thead><tr>'
              f'<th>股票</th><th>组合</th><th class="n">买入</th><th class="n">卖出</th><th class="n">收益</th></tr></thead>'
              f'<tbody>{drows}</tbody></table></div></details>')
+    if detail_only:
+        part1 = part2 = ''
     return (f'<section class="panel">{head}<div class="pb">{part1}{part2}{part3}'
             '<p class="note">每只买多少自己定。2000–2025 回测每笔赚钱比例：组合 5 约 76%，组合 6 约 74%，组合 8 约 91%。</p></div></section>')
 
 
+# ---------- 第四版：先说明天做什么，其余折叠 ----------
+def _bday():
+    import pandas as pd
+    from pandas.tseries.holiday import USFederalHolidayCalendar
+    return pd.offsets.CustomBusinessDay(calendar=USFederalHolidayCalendar())
+
+
+def _holdings(ctx):
+    """手里的股票（主推 SSS/A + 组合），每只明天怎么做"""
+    import pandas as pd
+    hold, bd = [], _bday()
+    sig = pd.Timestamp(ctx['signal_day'])
+    for r in ctx.get('replay') or []:
+        if r.get('status') != '持有中' or r.get('grade') == 'C':
+            continue
+        h = r['held']; ext = r['entry_day'] + ctx['hold'] * bd
+        due = h >= ctx['hold'] - 1
+        hold.append({'ticker': r['ticker'], 'src': f'主推 {GL[r["grade"]]}', 'entry': r['entry_day'], 'pnl': r.get('net'),
+                     'todo': '明天收盘前卖' if due else f'{_day(ext, False)}收盘前卖（拿满 {ctx["hold"]} 天）', 'due': due})
+    cp = ctx.get('combo_push') or {}
+    for r in _merge(cp.get('hold') or [], ('ticker', 'signal_day', 'rule')):
+        hold.append({'ticker': r['ticker'], 'src': r['combo'], 'entry': r['entry_day'], 'pnl': r['pnl'],
+                     'todo': r['todo'], 'due': r['todo'].startswith('明天收盘卖')})
+    hold.sort(key=lambda x: (not x['due'], x['entry']))
+    return hold
+
+
+def _action(ctx):
+    sig = ctx['signal_day']
+    held = {h['ticker'] for h in _holdings(ctx)}
+    buys = []
+    for r in ctx['results']:
+        if not r.get('new_rule') or (r.get('main_grade') or 'C') == 'C':
+            continue
+        half = bool(r.get('earnings_warn')) or (r.get('atr_pct') or 0) >= 4
+        buys.append({'ticker': r['ticker'], 'name': r.get('name', ''), 'src': f'主推 {GL[r["main_grade"]]}',
+                     'when': '收盘前' + ('（VIX≥30 开盘买）' if ctx['vix_price'] >= 30 else ''),
+                     'sell': f'拿满 {ctx["hold"]} 天，{_day(ctx["exit_day"], False)}收盘前卖', 'note': '买一半' if half else ''})
+    from combo_push import RULE_TXT
+    for r in _merge((ctx.get('combo_push') or {}).get('new') or [], ('ticker', 'rule')):
+        if r['ticker'] in held or any(b['ticker'] == r['ticker'] for b in buys):
+            continue
+        buys.append({'ticker': r['ticker'], 'name': '', 'src': r['combo'], 'when': '开盘', 'sell': RULE_TXT[r['rule']], 'note': ''})
+    if buys:
+        rows = ''.join(f'<tr><td><b>{escape(b["ticker"])}</b><span class="nm">{escape(b["name"])}</span></td><td>{escape(b["src"])}</td>'
+                       f'<td>{b["when"]}{"<span class=wl>" + b["note"] + "</span>" if b["note"] else ""}</td><td class="wr">{escape(b["sell"])}</td></tr>' for b in buys)
+        buy = (f'<div class="verdict buy">明天买 {len(buys)} 只</div><div class="tw"><table><thead><tr><th>股票</th><th>来源</th>'
+               f'<th>{_day(ctx["entry_day"])}什么时候买</th><th>怎么卖</th></tr></thead><tbody>{rows}</tbody></table></div>')
+    else:
+        buy = '<div class="verdict">明天不用买</div>'
+    hold = _holdings(ctx)
+    if hold:
+        nd = sum(h['due'] for h in hold)
+        rows = ''.join(f'<tr{" class=hlrow" if h["due"] else ""}><td><b>{escape(h["ticker"])}</b></td><td>{escape(h["src"])}</td>'
+                       f'<td class="n hs">{h["entry"]:%m-%d}</td><td class="n">{_pct(h["pnl"], 1)}</td>'
+                       f'<td class="wr">{"<b>" if h["due"] else ""}{escape(h["todo"])}{"</b>" if h["due"] else ""}</td></tr>' for h in hold)
+        hb = (f'<h3 class="sub">手里拿着的 {len(hold)} 只' + (f'，明天要卖 {nd} 只' if nd else '') + '</h3>'
+              f'<div class="tw"><table><thead><tr><th>股票</th><th>来源</th><th class="n hs">买入</th><th class="n">现在</th><th>明天怎么做</th></tr></thead>'
+              f'<tbody>{rows}</tbody></table></div>')
+    else:
+        hb = '<p class="m">手里没有要管的股票。</p>'
+    return (f'<section class="panel today"><div class="ph"><h2>明天要做什么</h2><span class="r">按 {_day(sig)}收盘的数据</span></div>'
+            f'<div class="pb">{buy}{hb}<p class="note">主推：跌到底开始掉头才买，拿满 {ctx["hold"]} 天。组合 5/6/8：还在跌时开盘买，反弹就卖。每只买多少自己定，建议不超过总资金 5%。</p></div></section>')
+
+
+def _scores(ctx):
+    main = [r['net'] for r in (ctx.get('replay') or []) if r.get('status') == '完成' and r.get('grade') != 'C']
+    cp = ctx.get('combo_push') or {}
+    combo = [r['net'] for r in _merge(cp.get('done') or [], ('ticker', 'signal_day', 'rule'))]
+    def row(name, v, bt):
+        if not v:
+            return f'<tr><td>{name}</td><td class="n">0</td><td class="n m">—</td><td class="n m">—</td><td class="m hs">{bt}</td></tr>'
+        return (f'<tr><td>{name}</td><td class="n">{len(v)}</td><td class="n">{sum(x > 0 for x in v) / len(v) * 100:.0f}%</td>'
+                f'<td class="n">{_pct(sum(v) / len(v))}</td><td class="m hs">{bt}</td></tr>')
+    return (f'<section class="panel"><div class="ph"><h2>2026 年成绩</h2><span class="r">已卖出的，减 0.10% 成本</span></div><div class="pb">'
+            f'<div class="tw"><table><thead><tr><th></th><th class="n">笔数</th><th class="n">赚钱比例</th><th class="n">平均每笔</th><th class="hs">2000–2025 回测</th></tr></thead><tbody>'
+            + row('主推（SSS、A）', main, f'每笔 +{BT["net"]:.2f}%，{BT["win"]}% 赚钱')
+            + row('组合 5/6/8', combo, '每笔约 +3%，74–91% 赚钱')
+            + '</tbody></table></div></div></section>')
+
+
+def _fold(title, body, note=''):
+    if not body:
+        return ''
+    return f'<details class="fold"><summary>{title}<span class="m">{note}</span></summary>{body}</details>'
+
+
 def render_report(ctx):
+    v = ctx['vix_price']
+    mk = (f'标普 {ctx["spy_price"]:,.0f}（比 200 日线 {ctx["spy_pct"]:+.1f}%）　VIX {v:.1f} {_vix_word(v)}')
     return f'''<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -521,16 +625,18 @@ def render_report(ctx):
 <style>{CSS}</style>
 </head>
 <body>
-<div class="wrap">
-<header class="top"><h1>标普500 抄底信号</h1><p>数据截至 {_day(ctx["signal_day"])}收盘，{ctx["date_str"]} 更新</p></header>
-{_stats(ctx)}
-<div class="grid2">{_today(ctx)}{_watch(ctx)}</div>
-{_combo_push(ctx)}
-{_market_chart(ctx)}
-{_last20(ctx)}
-<div class="grid2">{_grades(ctx)}{_rules(ctx)}</div>
-{_conds(ctx)}
-{_combos(ctx)}
+<div class="wrap narrow">
+<header class="top"><h1>标普500 抄底信号</h1><p>{mk}<br>数据截至 {_day(ctx["signal_day"])}收盘，{ctx["date_str"]} 更新</p></header>
+{_action(ctx)}
+{_scores(ctx)}
+<p class="foldh">更多（点开看）</p>
+{_fold('观察名单', _watch(ctx), '　明天可能出主推的')}
+{_fold('大盘和每天主推个数', _market_chart(ctx))}
+{_fold('2026 年全部主推', _last20(ctx))}
+{_fold('组合 5/6/8 明细', _combo_push(ctx, True), '　每个组合的条件和成绩、全部交易')}
+{_fold('规则', _rules(ctx))}
+{_fold('主推分级、条件分级、组合分级', _grades(ctx) + _conds(ctx) + _combos(ctx), '　研究用')}
+{_fold('市场概况', _stats(ctx))}
 <footer>仅供研究，不是投资建议。红涨绿跌。</footer>
 </div>
 </body>
