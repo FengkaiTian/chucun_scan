@@ -42,3 +42,4 @@ signal_date,ticker,rule,close,dist_ma200,vol_ratio,entry_date,entry_px,exit_date
 2026-11-20,KLAC,R1,126.87,-30.1,1.56,,,,,,,
 2026-11-20,ON,R1,60.84,-26.6,1.4,,,,,,,
 2026-11-24,BG,R1,84.06,-26.3,2.1,,,,,,,
+2026-12-07,NOW,R1,83.49,-25.8,1.05,,,,,,,
