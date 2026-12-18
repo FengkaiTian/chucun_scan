@@ -663,5 +663,12 @@
 {"ticker": "TROW", "scan_date": "2026-12-18", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
 {"ticker": "UBER", "scan_date": "2026-12-18", "grade": "B", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 66.8, "source": "live"},
 {"ticker": "USB", "scan_date": "2026-12-18", "grade": "B", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 66.8, "source": "live"},
-{"ticker": "WFC", "scan_date": "2026-12-18", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"}
+{"ticker": "WFC", "scan_date": "2026-12-18", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "AFL", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "HIG", "scan_date": "2026-12-21", "grade": "B", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 69.3, "source": "live"},
+{"ticker": "L", "scan_date": "2026-12-21", "grade": "B", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 69.3, "source": "live"},
+{"ticker": "LYB", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "MTB", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "OTIS", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": true, "main_grade": "C", "wr5": 0, "source": "live"},
+{"ticker": "RF", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"}
 ]
