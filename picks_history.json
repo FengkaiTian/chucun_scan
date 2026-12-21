@@ -670,5 +670,7 @@
 {"ticker": "LYB", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
 {"ticker": "MTB", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
 {"ticker": "OTIS", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": true, "main_grade": "C", "wr5": 0, "source": "live"},
-{"ticker": "RF", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"}
+{"ticker": "RF", "scan_date": "2026-12-21", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "LYB", "scan_date": "2026-12-22", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"},
+{"ticker": "OTIS", "scan_date": "2026-12-22", "grade": "", "tier": "参考", "new_rule": false, "main_grade": "", "wr5": 0, "source": "live"}
 ]
